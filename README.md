@@ -161,6 +161,19 @@ home-ktv/
 
 > `server/config.example.json` 是配置模板，服务首次运行会自动生成实际配置。
 
+## 外网访问（手机在外也能点歌）
+
+默认只监听家庭内网。要在外面也能连回家点歌，推荐 **Tailscale** 组网（无需公网 IP、无需改路由器、端到端加密）：
+
+1. NAS 上已安装并开机自启 `ktv-tailscaled`（数据目录 `/vol1/@appdata/ktv/tailscale`），首次按提示登录 Tailscale 账号一次
+2. 手机装 Tailscale App 登录同一账号，连上后得到 `100.x.x.x` 地址
+3. 手机浏览器打开 `http://100.x.x.x:9188/m/`，用户名 `ktv`、口令填 NAS 端设置的 `accessPass`
+4. 投影仪若也要在外网使用，在 APK「设置 → 外网访问口令」填同一个口令，服务器地址填 `http://100.x.x.x:9188`
+
+**安全提醒**：一旦对外开放，务必在 NAS 的 `config.json` 设置 `accessPass`（非空才启用 Basic Auth），
+否则任何人都能访问后台管理。口令可在 NAS 上随时修改，修改后 APK 和手机端需同步更新。
+也可以改用「路由器端口转发 + DDNS」暴露 9188，但同样必须先设口令，并建议配合 HTTPS。
+
 ## 常见问题（更多见 [docs/部署手册.md](docs/部署手册.md)）
 
 | 现象 | 解决 |

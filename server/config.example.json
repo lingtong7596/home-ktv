@@ -5,6 +5,8 @@
   "mediaDirs": [
     "/vol1/1000/ktv歌库"
   ],
-  "autoScanOnStart": true,
-  "roomName": "客厅"
+  "autoScanOnStart": false,
+  "roomName": "客厅",
+  "accessUser": "ktv",
+  "accessPass": ""
 }

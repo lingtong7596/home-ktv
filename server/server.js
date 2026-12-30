@@ -845,8 +845,11 @@ const apiHandler = async (req, res) => {
       if (!requireAdmin(req, res, url)) return;
       if (method === 'GET') {
         const disabled = new Set(cfg.disabledDirs || []);
+        // 统一分隔符再比前缀：Windows 下 file 和配置里的 dir 可能一个 \ 一个 /
+        const norm = (p) => String(p || '').replace(/[\\/]+/g, '/');
         const items = cfg.mediaDirs.map((dir) => {
-          const count = library.songs.filter((s) => String(s.file || '').startsWith(dir)).length;
+          const nd = norm(dir).replace(/\/$/, '');
+          const count = library.songs.filter((s) => norm(s.file).startsWith(nd)).length;
           let exists = false;
           try { exists = fs.statSync(dir).isDirectory(); } catch { exists = false; }
           return { dir, exists, enabled: !disabled.has(dir), count };

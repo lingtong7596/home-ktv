@@ -4,7 +4,7 @@
 
 **把客厅变成 KTV 包厢：飞牛 NAS 做歌库服务器，投影仪唱歌，手机扫码点歌**
 
-![License](https://img.shields.io/badge/License-MIT-green) ![Platform](https://img.shields.io/badge/平台-飞牛fnOS%20·%20Android%20·%20浏览器-blue) ![CPU](https://img.shields.io/badge/NAS%20CPU-J1900%20弱机可用-orange) ![外网](https://img.shields.io/badge/依赖外网-不需要-success)
+![License](https://img.shields.io/badge/License-非商用%20·%20MIT%20%2B%20麦动协议-orange) ![Platform](https://img.shields.io/badge/平台-飞牛fnOS%20·%20Android%20·%20浏览器-blue) ![CPU](https://img.shields.io/badge/NAS%20CPU-J1900%20弱机可用-orange) ![外网](https://img.shields.io/badge/依赖外网-不需要-success)
 
 </div>
 
@@ -62,7 +62,7 @@
 4. 装完应用列表出现「家庭KTV」，状态显示「运行中」就成功了
 5. 浏览器打开 `http://NAS的IP:9188` 能看到欢迎页 ✅
 
-> 首次启动会自动扫描曲库目录，5000 首几分钟扫完；扫描期间已入库的歌就能点。
+> 默认**手动扫描**：装好后到网页后台「曲库维护 → 全部重扫」导入歌曲，5000 首几分钟扫完；也可以在后台改成自动扫描。
 
 ### 第 2 步：投影仪装 APK
 
@@ -98,8 +98,8 @@
 | 按键 | 单击 | 双击 | 长按 |
 |---|---|---|---|
 | **OK** | 暂停 / 继续 | — | — |
-| **←** | （不动作，防误触） | 重唱 | ×2 快退 |
-| **→** | （不动作，防误触） | 切下一首 | ×2 快进 |
+| **←** | （不动作，防误触） | 重唱 | ×4 快退 |
+| **→** | （不动作，防误触） | 切下一首 | ×4 快进 |
 | **↑** | 原唱 ⇄ 伴唱 | — | — |
 | **↓** | 弹出操作菜单 | — | — |
 | **功能键**（MENU） | 已点面板开关；点歌台里=切换大类 | — | — |
@@ -176,6 +176,12 @@ home-ktv/
 本项目仅供**学习交流与家庭自用**，请使用自己拥有合法权利的音视频片源；
 请勿用于商业场所或公开放映。视频文件不随本仓库分发。
 
-## License
+## 致谢与 License
 
-[MIT](LICENSE) © 2026 lingtong7596
+本项目大屏端界面设计与 UI 图片素材继承自 **麦动 KTV**，在此致谢：
+
+- 原项目：[github.com/ktv668899/maidong-ktv](https://github.com/ktv668899/maidong-ktv)（主仓 [gitee.com/weishilong/maidong-ktv](https://gitee.com/weishilong/maidong-ktv)）
+- 原作者：麦动开发者（杨家三郎）
+- 上游界面与功能框架：[gitee.com/yangyachao-X/maidong-ktv](https://gitee.com/yangyachao-X/maidong-ktv)
+
+本项目自研代码采用 [MIT](LICENSE) © 2026 lingtong7596；因包含麦动界面设计与素材，**整个衍生版本以免费、开源、禁止商用的方式发布**，完整条款见 [LICENSE](LICENSE)。自用与学习交流不受影响，二次分发时请保留许可与原作者署名。

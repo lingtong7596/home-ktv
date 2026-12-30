@@ -16,6 +16,8 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.GridLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -70,20 +72,22 @@ class MainActivity : AppCompatActivity() {
     companion object {
         /** 出厂默认 NAS 地址：装完打开就能连，不用手输 */
         const val DEFAULT_SERVER = "http://192.168.1.100:9188"
-        // 配色（和手机/网页端保持一致）
-        const val C_BG = 0xFF0F1117.toInt()
-        const val C_CARD = 0xFF171923.toInt()
-        const val C_CARD2 = 0xFF1F2230.toInt()
-        const val C_TXT = 0xFFEEF1F7.toInt()
-        const val C_MUT = 0xFF8F97A8.toInt()
-        const val C_ACC = 0xFFFF4D6D.toInt()
-        const val C_OK = 0xFF37D67A.toInt()
-        const val C_GOLD = 0xFFFFB347.toInt()
-        const val C_FOCUS = 0xFFFF4D6D.toInt()
-        // 歌曲行分色（参考点歌台手绘稿：歌名白/歌手青/类型蓝/语种粉）
-        const val C_ARTIST = 0xFF4FC3F7.toInt()
-        const val C_TYPE = 0xFF7986CB.toInt()
-        const val C_LANG = 0xFFF48FB1.toInt()
+        const val THEME_CLASSIC = "classic"
+        const val THEME_MAIDONG = "maidong"
+        // 配色（可由设置切换：经典深灰 / 麦动蓝黑，默认麦动）
+        var C_BG = 0xFF080C12.toInt()
+        var C_CARD = 0xFF161A2A.toInt()
+        var C_CARD2 = 0xFF0F1620.toInt()
+        var C_TXT = 0xFFF1F1F1.toInt()
+        var C_MUT = 0xFFB4BFCC.toInt()
+        var C_ACC = 0xFFFD3359.toInt()
+        var C_OK = 0xFF27CCA4.toInt()
+        var C_GOLD = 0xFFF5BE59.toInt()
+        var C_FOCUS = 0xFFFD3359.toInt()
+        // 歌曲行分色（歌名白/歌手青/类型蓝/语种粉）
+        var C_ARTIST = 0xFF4FC3F7.toInt()
+        var C_TYPE = 0xFF7986CB.toInt()
+        var C_LANG = 0xFFF48FB1.toInt()
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -97,6 +101,20 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var playerView: PlayerView
     private lateinit var idleView: View
+    private lateinit var homePanel: View
+    private lateinit var homeQuickGrid: GridLayout
+    private lateinit var homeCards: GridLayout
+    private lateinit var homeBottomCards: LinearLayout
+    private lateinit var homeBanner: ImageView
+    private lateinit var homeBannerTop: ImageView
+    private lateinit var homeNow: TextView
+    private lateinit var homeSongTitle: TextView
+    private lateinit var homeSongArtist: TextView
+    private lateinit var qrHome: ImageView
+    private lateinit var homeProgBar: android.widget.ProgressBar
+    private lateinit var homeProgNow: TextView
+    private lateinit var homeProgAll: TextView
+    private var homeBannerIndex = 0
     private lateinit var topBar: View
     private lateinit var playOverlay: View
     private lateinit var pauseBadge: View
@@ -188,6 +206,19 @@ class MainActivity : AppCompatActivity() {
 
         playerView = findViewById(R.id.playerView)
         idleView = findViewById(R.id.idleView)
+        homePanel = findViewById(R.id.homePanel)
+        homeQuickGrid = findViewById(R.id.homeQuickGrid)
+        homeCards = findViewById(R.id.homeCards)
+        homeBottomCards = findViewById(R.id.homeBottomCards)
+        homeBanner = findViewById(R.id.homeBanner)
+        homeBannerTop = findViewById(R.id.homeBannerTop)
+        homeNow = findViewById(R.id.homeNow)
+        homeSongTitle = findViewById(R.id.homeSongTitle)
+        homeSongArtist = findViewById(R.id.homeSongArtist)
+        qrHome = findViewById(R.id.qrHome)
+        homeProgBar = findViewById(R.id.homeProgBar)
+        homeProgNow = findViewById(R.id.homeProgNow)
+        homeProgAll = findViewById(R.id.homeProgAll)
         topBar = findViewById(R.id.topBar)
         playOverlay = findViewById(R.id.playOverlay)
         pauseBadge = findViewById(R.id.pauseBadge)
@@ -243,12 +274,56 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun boot() {
+        applyTheme()
         setupPlayer()
         renderQr()
         connectSse()
         bindButtons()
+        bindHome()
         setupBrowser()
         styleAllButtons()
+        // SSE 可能比 boot() 先返回：不能无条件把首页显出来盖住正在播放的画面
+        homePanel.visibility = if (hasCurrent) View.GONE else View.VISIBLE
+        if (!hasCurrent) focusHome()
+    }
+
+    private fun focusHome() {
+        homePanel.post {
+            (homeQuickGrid.getChildAt(0) ?: homeCards.getChildAt(0))?.requestFocus()
+        }
+    }
+
+    /** 主题：默认麦动蓝黑（深蓝黑底 + 金标题 + 红橙焦点渐变）；可选经典深灰 */
+    private fun currentTheme(): String =
+        getSharedPreferences("ktv", MODE_PRIVATE).getString("theme", THEME_MAIDONG) ?: THEME_MAIDONG
+
+    private fun applyTheme() {
+        if (currentTheme() == THEME_MAIDONG) {
+            C_BG = 0xFF080C12.toInt(); C_CARD = 0xFF161A2A.toInt(); C_CARD2 = 0xFF0F1620.toInt()
+            C_TXT = 0xFFF1F1F1.toInt(); C_MUT = 0xFFB4BFCC.toInt(); C_ACC = 0xFFFD3359.toInt()
+            C_OK = 0xFF27CCA4.toInt(); C_GOLD = 0xFFF5BE59.toInt(); C_FOCUS = 0xFFFD3359.toInt()
+        } else {
+            C_BG = 0xFF0F1117.toInt(); C_CARD = 0xFF171923.toInt(); C_CARD2 = 0xFF1F2230.toInt()
+            C_TXT = 0xFFEEF1F7.toInt(); C_MUT = 0xFF8F97A8.toInt(); C_ACC = 0xFFFF4D6D.toInt()
+            C_OK = 0xFF37D67A.toInt(); C_GOLD = 0xFFFFB347.toInt(); C_FOCUS = 0xFFFF4D6D.toInt()
+        }
+        homePanel.setBackgroundColor(C_BG)
+        idleView.setBackgroundColor(C_BG)
+    }
+
+    /** 麦动红→橙焦点填充；经典主题用纯色 */
+    private fun focusBg(): GradientDrawable {
+        if (currentTheme() != THEME_MAIDONG) {
+            return roundBg(C_FOCUS, Color.WHITE, 2)
+        }
+        val d = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(0xFFE8316F.toInt(), 0xFFFF9A30.toInt()),
+        )
+        d.shape = GradientDrawable.RECTANGLE
+        d.cornerRadius = dp(8).toFloat()
+        d.setStroke(dp(2), C_GOLD)
+        return d
     }
 
     /* ---------------- 通用样式 ---------------- */
@@ -275,10 +350,10 @@ class MainActivity : AppCompatActivity() {
         b.isFocusable = true
         b.isFocusableInTouchMode = true
         b.setOnFocusChangeListener { _, has ->
-            b.background = roundBg(if (has) C_FOCUS else if (primary) C_ACC else C_CARD2, if (has) 0xFFFFFFFF.toInt() else 0xFF3A3F52.toInt(), if (has) 2 else 1)
+            b.background = if (has) focusBg() else roundBg(if (primary) C_ACC else C_CARD2, 0xFF3A3F52.toInt(), 1)
             b.setTextColor(if (has) Color.WHITE else C_TXT)
-            b.scaleX = if (has) 1.06f else 1f
-            b.scaleY = if (has) 1.06f else 1f
+            b.scaleX = if (has) 1.04f else 1f
+            b.scaleY = if (has) 1.04f else 1f
         }
     }
 
@@ -531,7 +606,19 @@ class MainActivity : AppCompatActivity() {
 
         if (current == null) {
             hasCurrent = false
-            idleView.visibility = if (browserPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            idleView.visibility = View.GONE
+            if (browserPanel.visibility == View.VISIBLE) {
+                homePanel.visibility = View.GONE
+            } else if (homePanel.visibility != View.VISIBLE) {
+                homePanel.visibility = View.VISIBLE
+                focusHome()
+            }
+            homeSongTitle.text = getString(R.string.app_name)
+            homeSongArtist.text = "手机扫码点歌 · 开机即唱"
+            homeNow.text = "扫码点歌 · 开机即唱"
+            homeProgBar.progress = 0
+            homeProgNow.text = "00:00"
+            homeProgAll.text = "00:00"
             topBar.visibility = View.GONE
             playOverlay.visibility = View.GONE
             pauseBadge.visibility = View.GONE
@@ -550,11 +637,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         idleView.visibility = View.GONE
+        homePanel.visibility = View.GONE
         hasCurrent = true
         topBar.visibility = overlayVisibility()
         playOverlay.visibility = overlayVisibility()
 
         val song = current.getJSONObject("song")
+        homeSongTitle.text = song.optString("title")
+        homeSongArtist.text = song.optString("artist")
+        homeNow.text = "正在唱 · ${song.optString("title")}"
         val track = current.optInt("track", 0)
         val trackCount = current.optInt("trackCount", 1)
         val isAcc = current.optString("trackRole", "orig") == "acc"
@@ -746,6 +837,190 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /* ---------------- 首页（麦动风格卡片布局） ---------------- */
+
+    private val homeBanners = intArrayOf(
+        R.drawable.home_banner_0, R.drawable.home_banner_1, R.drawable.home_banner_2
+    )
+
+    private val homeBannerTicker = object : Runnable {
+        override fun run() {
+            if (homePanel.visibility == View.VISIBLE) {
+                homeBannerIndex = (homeBannerIndex + 1) % homeBanners.size
+                homeBanner.setImageResource(homeBanners[homeBannerIndex])
+                homeBannerTop.setImageResource(homeBanners[(homeBannerIndex + 1) % homeBanners.size])
+            }
+            main.postDelayed(this, 6000)
+        }
+    }
+
+    private fun homeGridLp(col: Int, row: Int): GridLayout.LayoutParams {
+        val lp = GridLayout.LayoutParams(
+            GridLayout.spec(row, GridLayout.FILL, 1f),
+            GridLayout.spec(col, GridLayout.FILL, 1f),
+        )
+        lp.width = 0
+        lp.height = 0
+        val m = dp(3)
+        lp.setMargins(m, m, m, m)
+        return lp
+    }
+
+    private fun focusRing(): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(6).toFloat()
+        setColor(Color.TRANSPARENT)
+        setStroke(dp(3), C_GOLD)
+    }
+
+    private fun homeQuickTile(title: String, sub: String, onClick: () -> Unit, col: Int, row: Int) {
+        val t = TextView(this)
+        t.text = "$title\n$sub"
+        t.setTextColor(C_TXT)
+        t.textSize = 13f
+        t.gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
+        t.setPadding(dp(8), dp(2), dp(6), dp(2))
+        t.isFocusable = true
+        t.isFocusableInTouchMode = false
+        val normal = roundBg(C_CARD, 0xFF2A3444.toInt(), 1)
+        t.background = normal
+        t.setOnFocusChangeListener { _, has ->
+            t.background = if (has) focusBg() else normal
+            t.setTextColor(if (has) Color.WHITE else C_TXT)
+        }
+        t.setOnClickListener { onClick() }
+        homeQuickGrid.addView(t, homeGridLp(col, row))
+    }
+
+    private fun homeCard(title: String, imgRes: Int, onClick: () -> Unit, col: Int, row: Int) {
+        val box = FrameLayout(this)
+        box.isFocusable = true
+        box.isFocusableInTouchMode = false
+        val iv = ImageView(this)
+        iv.scaleType = ImageView.ScaleType.FIT_XY
+        iv.setImageResource(imgRes)
+        box.addView(iv, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        val shade = View(this)
+        shade.setBackgroundColor(0x55080C12)
+        box.addView(shade, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        val label = TextView(this)
+        label.text = title
+        label.setTextColor(Color.WHITE)
+        label.textSize = 15f
+        label.typeface = Typeface.DEFAULT_BOLD
+        label.setShadowLayer(4f, 1f, 1f, 0xCC000000.toInt())
+        box.addView(label, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER_VERTICAL or Gravity.LEFT).apply { leftMargin = dp(10) })
+        val ring = View(this)
+        ring.background = focusRing()
+        ring.visibility = View.GONE
+        box.addView(ring, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        box.setOnFocusChangeListener { _, has ->
+            ring.visibility = if (has) View.VISIBLE else View.GONE
+            box.scaleX = if (has) 1.03f else 1f
+            box.scaleY = if (has) 1.03f else 1f
+        }
+        box.setOnClickListener { onClick() }
+        homeCards.addView(box, homeGridLp(col, row))
+    }
+
+    private fun openBrowserAt(t: Tab) {
+        openBrowser()
+        tab = t
+        artistName = ""
+        initials = ""
+        focusListAfterLoad = true
+        refreshBrowser()
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun bindHome() {
+        findViewById<TextView>(R.id.homeBtnOrder).setOnClickListener { openBrowser() }
+        findViewById<TextView>(R.id.homeBtnVocal).setOnClickListener { if (hasCurrent) toggleTrack() else toastMsg("还没有歌曲在唱") }
+        findViewById<TextView>(R.id.homeBtnNext).setOnClickListener { if (hasCurrent) doNext() else toastMsg("还没有歌曲在唱") }
+        findViewById<TextView>(R.id.homeBtnPause).setOnClickListener { if (hasCurrent) togglePlay() else toastMsg("还没有歌曲在唱") }
+        findViewById<TextView>(R.id.homeBtnSettings).setOnClickListener { showSettings() }
+        findViewById<TextView>(R.id.homeFootGuess).setOnClickListener { openBrowserAt(Tab.HOT) }
+        findViewById<TextView>(R.id.homeFootQr).setOnClickListener {
+            homePanel.visibility = View.GONE
+            idleView.visibility = View.VISIBLE
+        }
+        findViewById<TextView>(R.id.homeFootSettings).setOnClickListener { showSettings() }
+        findViewById<TextView>(R.id.homeFootExit).setOnClickListener { confirmExit() }
+        qrHome.setOnClickListener {
+            homePanel.visibility = View.GONE
+            idleView.visibility = View.VISIBLE
+        }
+
+        listOf(R.id.homeBtnOrder, R.id.homeBtnVocal, R.id.homeBtnNext, R.id.homeBtnPause,
+            R.id.homeBtnSettings, R.id.homeFootGuess, R.id.homeFootQr,
+            R.id.homeFootSettings, R.id.homeFootExit).forEach { id ->
+            findViewById<TextView>(id).let { v ->
+                v.isFocusable = true
+                v.isFocusableInTouchMode = false
+                val normal = v.background
+                v.setOnFocusChangeListener { _, has ->
+                    v.background = if (has) focusBg() else normal
+                }
+            }
+        }
+
+        homeQuickGrid.removeAllViews()
+        val quick = listOf(
+            Triple("新歌推荐", "本地新增", Tab.SONGS),
+            Triple("热门排行", "按点播数", Tab.HOT),
+            Triple("歌星点歌", "头像分类", Tab.ARTISTS),
+            Triple("语种点歌", "国语粤语", Tab.SONGS),
+            Triple("拼音搜索", "首字母", Tab.SONGS),
+            Triple("我的收藏", "快捷点播", Tab.FAVS),
+            Triple("常唱榜", "最近爱唱", Tab.HOT),
+            Triple("已点列表", "待唱队列", Tab.QUEUE),
+        )
+        quick.forEachIndexed { i, (title, sub, t) ->
+            homeQuickTile(title, sub, { openBrowserAt(t) }, i % 4, i / 4)
+        }
+
+        homeCards.removeAllViews()
+        val cards = listOf(
+            Triple("热门排行", R.drawable.home_card_rank, Tab.HOT),
+            Triple("歌星点歌", R.drawable.home_card_singer, Tab.ARTISTS),
+            Triple("歌名点歌", R.drawable.home_card_song, Tab.SONGS),
+            Triple("本地歌曲", R.drawable.home_card_local, Tab.SONGS),
+            Triple("我的收藏", R.drawable.home_card_favorite, Tab.FAVS),
+            Triple("分类点歌", R.drawable.home_card_category, Tab.SONGS),
+        )
+        cards.forEachIndexed { i, (title, img, t) ->
+            homeCard(title, img, { openBrowserAt(t) }, i % 2, i / 2)
+        }
+
+        homeBottomCards.removeAllViews()
+        listOf(Triple("常唱", R.drawable.home_art_regular, Tab.HOT),
+            Triple("收藏", R.drawable.home_art_favorite, Tab.FAVS),
+            Triple("分类", R.drawable.home_art_category, Tab.SONGS)).forEach { (title, _, t) ->
+            val b = TextView(this)
+            b.text = title
+            b.gravity = Gravity.CENTER
+            b.setTextColor(C_TXT)
+            b.textSize = 13f
+            b.isFocusable = true
+            b.isFocusableInTouchMode = false
+            val normal = roundBg(C_CARD2, 0xFF2A3444.toInt(), 1)
+            b.background = normal
+            b.setOnFocusChangeListener { _, has ->
+                b.background = if (has) focusBg() else normal
+                b.setTextColor(if (has) Color.WHITE else C_TXT)
+            }
+            b.setOnClickListener { openBrowserAt(t) }
+            homeBottomCards.addView(b, LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = dp(4); rightMargin = dp(4) })
+        }
+        main.postDelayed(homeBannerTicker, 6000)
+    }
+
     private fun togglePlay() {
         Thread { post("/api/player/toggle") }.start()
     }
@@ -793,6 +1068,7 @@ class MainActivity : AppCompatActivity() {
         val inBrowser = browserPanel.visibility == View.VISIBLE
         // 已点侧栏打开时，OK 要能按在侧栏按钮上（置顶/删除），不能被这里抢去暂停
         if (!errorShown && !menuOpen && !inBrowser && !queueOpen &&
+            homePanel.visibility != View.VISIBLE && idleView.visibility != View.VISIBLE &&
             event.action == KeyEvent.ACTION_DOWN &&
             (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
                 event.keyCode == KeyEvent.KEYCODE_ENTER ||
@@ -817,6 +1093,13 @@ class MainActivity : AppCompatActivity() {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             if (menuOpen) { hideActionMenu(); return true }
             if (queueOpen) { toggleQueuePanel(); return true }
+            if (idleView.visibility == View.VISIBLE) {
+                idleView.visibility = View.GONE
+                homePanel.visibility = View.VISIBLE
+                focusHome()
+                return true
+            }
+            if (homePanel.visibility == View.VISIBLE) { openBrowser(); return true }
             if (browserPanel.visibility == View.VISIBLE) {
                 if (artistName.isNotEmpty()) {
                     artistName = ""
@@ -832,6 +1115,10 @@ class MainActivity : AppCompatActivity() {
 
         // 三道杠：播放页=已点开关；点歌台=依次切换大类
         if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_SETTINGS) {
+            if (homePanel.visibility == View.VISIBLE || idleView.visibility == View.VISIBLE) {
+                openBrowser()
+                return true
+            }
             if (browserPanel.visibility == View.VISIBLE) {
                 cycleTab()
             } else {
@@ -841,7 +1128,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         val inBrowser = browserPanel.visibility == View.VISIBLE
-        if (inBrowser) return super.onKeyDown(keyCode, event)
+        if (inBrowser || homePanel.visibility == View.VISIBLE || idleView.visibility == View.VISIBLE) {
+            return super.onKeyDown(keyCode, event)
+        }
 
         // 已点侧栏开着：方向键交给系统做焦点导航，别去抢着快进/弹菜单
         if (queueOpen) return super.onKeyDown(keyCode, event)
@@ -889,7 +1178,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
         if (errorShown) return super.onKeyUp(keyCode, event)
-        if (menuOpen || browserPanel.visibility == View.VISIBLE) return super.onKeyUp(keyCode, event)
+        if (menuOpen || browserPanel.visibility == View.VISIBLE ||
+            homePanel.visibility == View.VISIBLE || idleView.visibility == View.VISIBLE) {
+            return super.onKeyUp(keyCode, event)
+        }
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 main.removeCallbacks(seekStartLeft)
@@ -1116,6 +1408,51 @@ class MainActivity : AppCompatActivity() {
                 }
                 container.addView(radioLayout)
 
+                val labelTheme = TextView(this)
+                labelTheme.text = "大屏主题"
+                labelTheme.setPadding(0, pad / 2, 0, 0)
+                container.addView(labelTheme)
+                val themeKeys = arrayOf(THEME_MAIDONG, THEME_CLASSIC)
+                val themeLabels = arrayOf("麦动蓝黑（默认）", "经典深灰")
+                val themeChecked = BooleanArray(2) { i -> i == (if (currentTheme() == THEME_CLASSIC) 1 else 0) }
+                val themeLayout = LinearLayout(this)
+                themeLayout.orientation = LinearLayout.VERTICAL
+                themeLabels.forEachIndexed { i, lb ->
+                    val rb = android.widget.RadioButton(this)
+                    rb.text = lb
+                    rb.isChecked = themeChecked[i]
+                    rb.setOnCheckedChangeListener { _, isChecked ->
+                        if (isChecked) {
+                            themeChecked.fill(false)
+                            themeChecked[i] = true
+                            themeLayout.forEach { v -> (v as? android.widget.RadioButton)?.isChecked = v === rb }
+                        }
+                    }
+                    themeLayout.addView(rb)
+                }
+                container.addView(themeLayout)
+
+                val aboutBtn = Button(this)
+                aboutBtn.text = "关于与开源许可"
+                aboutBtn.setOnClickListener {
+                    AlertDialog.Builder(this)
+                        .setTitle("关于 家庭 KTV")
+                        .setMessage(
+                            "家庭 KTV · 家庭自用开源点歌系统\n\n" +
+                            "大屏界面设计与图片素材继承自「麦动 KTV」\n" +
+                            "原作者：麦动开发者（杨家三郎）\n" +
+                            "原项目：github.com/ktv668899/maidong-ktv\n" +
+                            "上游框架：gitee.com/yangyachao-X/maidong-ktv\n\n" +
+                            "本项目自研代码采用 MIT 许可；衍生版本整体遵循麦动非商用协议，" +
+                            "免费开源、禁止商用。完整条款见项目 LICENSE。"
+                        )
+                        .setPositiveButton("知道了", null)
+                        .show()
+                }
+                container.addView(aboutBtn, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = pad / 2 })
+
                 AlertDialog.Builder(this)
                     .setTitle("设置")
                     .setView(container)
@@ -1131,6 +1468,11 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         val mode = modes[checked.indexOfFirst { it }.coerceAtLeast(0)]
+                        val theme = themeKeys[themeChecked.indexOfFirst { it }.coerceAtLeast(0)]
+                        getSharedPreferences("ktv", MODE_PRIVATE).edit().putString("theme", theme).apply()
+                        applyTheme()
+                        styleAllButtons()
+                        if (browserPanel.visibility == View.VISIBLE) refreshBrowser()
                         Thread {
                             post("/api/settings", """{"autoplayMode":"$mode"}""")
                             main.post { toastMsg("设置已保存") }
@@ -1229,6 +1571,7 @@ class MainActivity : AppCompatActivity() {
         focusListAfterLoad = true
         browserPanel.visibility = View.VISIBLE
         idleView.visibility = View.GONE
+        homePanel.visibility = View.GONE
         queuePanel.visibility = View.GONE
         queueOpen = false
         hideActionMenu()
@@ -1247,8 +1590,8 @@ class MainActivity : AppCompatActivity() {
         listContainer.removeAllViews()
         orderButtons.clear()
         favButtons.clear()
-        // 没在播放时把待机页（二维码）还回来，否则关掉点歌台就是一片黑
-        if (!hasCurrent) idleView.visibility = View.VISIBLE
+        // 没在播放时把麦动风格首页还回来，否则关掉点歌台就是一片黑
+        if (!hasCurrent) { homePanel.visibility = View.VISIBLE; focusHome() }
         topBar.visibility = overlayVisibility()
         playOverlay.visibility = overlayVisibility()
         pauseBadge.visibility = if (pausedNow && hasCurrent) View.VISIBLE else View.GONE
@@ -1912,6 +2255,7 @@ class MainActivity : AppCompatActivity() {
             }
             qrBig.setImageBitmap(bmp)
             qrSide.setImageBitmap(bmp)
+            qrHome.setImageBitmap(bmp)
             findViewById<ImageView>(R.id.qrPlay).setImageBitmap(bmp)
             findViewById<TextView>(R.id.idleRoom).text = getString(R.string.app_name)
         } catch (_: Exception) {

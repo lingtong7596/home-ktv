@@ -277,6 +277,32 @@ async function startOrphanScan() {
   return { started: true, missing: missing.length };
 }
 
+/* ------------------------------ 访问鉴权 ------------------------------ */
+
+/** 外网访问口令（HTTP Basic Auth）：未配置时内网免密，配置后所有页面/API/SSE 都需口令 */
+function checkBasicAuth(req, res) {
+  const pass = cfg.accessPass || '';
+  if (!pass) return true;
+  const user = cfg.accessUser || 'ktv';
+  const h = req.headers.authorization || '';
+  if (h.startsWith('Basic ')) {
+    try {
+      const dec = Buffer.from(h.slice(6), 'base64').toString('utf8');
+      const i = dec.indexOf(':');
+      if (i >= 0 && dec.slice(0, i) === user && dec.slice(i + 1) === pass) return true;
+    } catch { /* 非法 base64 一律拒绝 */ }
+  }
+  res.writeHead(401, {
+    'WWW-Authenticate': 'Basic realm="Family KTV", charset="UTF-8"',
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end('<!doctype html><meta charset="utf-8"><title>需要访问口令</title>' +
+    '<body style="font:16px/1.8 sans-serif;padding:48px"><h2>家庭 KTV · 需要访问口令</h2>' +
+    '<p>用户名：<b>ktv</b>，口令为外网访问时设置的密码。</p></body>');
+  return false;
+}
+
 /* ------------------------------ 路由 ------------------------------ */
 
 const apiHandler = async (req, res) => {
@@ -288,11 +314,13 @@ const apiHandler = async (req, res) => {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type,X-Admin-Pin',
+      'Access-Control-Allow-Headers': 'Content-Type,X-Admin-Pin,Authorization',
       'Access-Control-Max-Age': '86400',
     });
     return res.end();
   }
+
+  if (!checkBasicAuth(req, res)) return;
 
   try {
     /* ---- 页面 ---- */

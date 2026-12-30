@@ -31,7 +31,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import com.google.zxing.BarcodeFormat
@@ -91,13 +93,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private val main = Handler(Looper.getMainLooper())
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private lateinit var http: OkHttpClient
 
     private lateinit var player: ExoPlayer
     private var trackSelector: DefaultTrackSelector? = null
+    private lateinit var httpSourceFactory: DefaultHttpDataSource.Factory
 
     private lateinit var playerView: PlayerView
     private lateinit var idleView: View
@@ -201,6 +201,16 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        http = OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val req = basicAuthHeader()?.let { token ->
+                    chain.request().newBuilder().header("Authorization", token).build()
+                } ?: chain.request()
+                chain.proceed(req)
+            }
+            .build()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_main)
 
@@ -328,6 +338,16 @@ class MainActivity : AppCompatActivity() {
 
     /* ---------------- 通用样式 ---------------- */
 
+    /** 外网访问口令（HTTP Basic），空口令返回 null 即内网免密 */
+    private fun basicAuthHeader(): String? {
+        val pass = getSharedPreferences("ktv", MODE_PRIVATE).getString("accessPass", "") ?: ""
+        if (pass.isEmpty()) return null
+        val raw = "ktv:$pass"
+        return "Basic " + android.util.Base64.encodeToString(
+            raw.toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP
+        )
+    }
+
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun roundBg(fill: Int, stroke: Int = Color.TRANSPARENT, strokeW: Int = 0, radius: Int = 12): GradientDrawable {
@@ -384,8 +404,11 @@ class MainActivity : AppCompatActivity() {
         playerView.useController = false
         trackSelector = DefaultTrackSelector(this)
         val selector = trackSelector ?: return
+        httpSourceFactory = DefaultHttpDataSource.Factory()
+        basicAuthHeader()?.let { httpSourceFactory.setDefaultRequestProperties(mapOf("Authorization" to it)) }
         player = ExoPlayer.Builder(this)
             .setTrackSelector(selector)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(httpSourceFactory))
             .build()
         playerView.player = player
         player.addListener(object : Player.Listener {
@@ -508,6 +531,10 @@ class MainActivity : AppCompatActivity() {
                 pendingTrack = track
                 mediaSongId = songId
                 mediaToken = token
+                val auth = basicAuthHeader()
+                httpSourceFactory.setDefaultRequestProperties(
+                    if (auth != null) mapOf("Authorization" to auth) else emptyMap()
+                )
                 player.setMediaItem(MediaItem.fromUri(serverBase + url))
                 player.prepare()
                 // 只在"续播同一首"时 seek；新歌 seekTo=0，直接从头开始
@@ -1385,6 +1412,17 @@ class MainActivity : AppCompatActivity() {
                 input.setText(serverBase.ifEmpty { DEFAULT_SERVER })
                 container.addView(input)
 
+                val labelPass = TextView(this)
+                labelPass.text = "外网访问口令（留空=内网免密）"
+                labelPass.setPadding(0, pad / 3, 0, 0)
+                container.addView(labelPass)
+                val passInput = EditText(this)
+                passInput.hint = "与 NAS 端 accessPass 一致"
+                passInput.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                    android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                passInput.setText(getSharedPreferences("ktv", MODE_PRIVATE).getString("accessPass", "") ?: "")
+                container.addView(passInput)
+
                 val label2 = TextView(this)
                 label2.text = "开机/空闲自动播放"
                 label2.setPadding(0, pad / 2, 0, 0)
@@ -1469,7 +1507,10 @@ class MainActivity : AppCompatActivity() {
                         }
                         val mode = modes[checked.indexOfFirst { it }.coerceAtLeast(0)]
                         val theme = themeKeys[themeChecked.indexOfFirst { it }.coerceAtLeast(0)]
-                        getSharedPreferences("ktv", MODE_PRIVATE).edit().putString("theme", theme).apply()
+                        getSharedPreferences("ktv", MODE_PRIVATE).edit()
+                            .putString("theme", theme)
+                            .putString("accessPass", passInput.text.toString().trim())
+                            .apply()
                         applyTheme()
                         styleAllButtons()
                         if (browserPanel.visibility == View.VISIBLE) refreshBrowser()

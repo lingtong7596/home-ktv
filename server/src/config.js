@@ -12,6 +12,9 @@ export const DEFAULT_CONFIG = {
   httpsPort: 0,
   httpsEnabled: true,
   roomName: '客厅',
+  // 外网访问口令（Basic Auth）：默认空=仅内网免密；开启外网访问时务必设置
+  accessUser: 'ktv',
+  accessPass: '',
   // 曲库目录：飞牛 NAS 上存放 KTV 视频的路径，可配置多个（本地盘 + 网盘可混用）
   mediaDirs: [],
   // 后台可单独停用的曲库目录（目录仍在列表里，但扫描时跳过，方便排查慢盘/坏盘）
@@ -99,6 +102,7 @@ export function loadConfig() {
   // 通用托管平台（PaaS/沙箱）约定注入 PORT，这里兜底支持（KTV_PORT 优先）
   else if (env.PORT) cfg.port = Number(env.PORT) || cfg.port;
   if (env.KTV_HOST) cfg.host = env.KTV_HOST;
+  if (env.KTV_ACCESS_PASS !== undefined) cfg.accessPass = env.KTV_ACCESS_PASS;
   if (env.KTV_DATA_DIR) cfg.dataDir = env.KTV_DATA_DIR;
   if (env.KTV_CACHE_DIR) cfg.cacheDir = env.KTV_CACHE_DIR;
   if (env.KTV_FFMPEG) cfg.ffmpeg = env.KTV_FFMPEG;
